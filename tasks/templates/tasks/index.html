@@ -1,0 +1,107 @@
+{% extends 'tasks/base.html' %}
+
+{% block content %}
+<div>
+    <h2>Add Task</h2>
+    <form id="task-form">
+        <input type="text" id="title" placeholder="Title" required /> <br/>
+        <textarea id="description" placeholder="Description"></textarea> <br/>
+        <input type="datetime-local" id="due_date" /> <br/>
+        <select id="status">
+            <option value="pending">Pending</option>
+            <option value="done">Done</option>
+        </select>
+        <br/>
+        <button type="submit">Create</button>
+    </form>
+</div>
+
+<div>
+    <h2>Tasks</h2>
+    <table id="tasks-table">
+        <thead>
+            <tr><th>ID</th><th>Title</th><th>Description</th><th>Due</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+async function fetchTasks(){
+    const res = await fetch('/api/tasks/');
+    const tasks = await res.json();
+    const tbody = document.querySelector('#tasks-table tbody');
+    tbody.innerHTML = '';
+    tasks.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${t.id}</td>
+            <td>${t.title}</td>
+            <td>${t.description || ''}</td>
+            <td>${t.due_date || ''}</td>
+            <td>${t.status}</td>
+            <td>
+                <button data-id="${t.id}" class="delete">Delete</button>
+                <button data-id="${t.id}" class="toggle">Toggle Status</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function createTask(payload){
+    const res = await fetch('/api/tasks/create/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+    return res.json();
+}
+
+async function updateTask(id, payload){
+    const res = await fetch(`/api/tasks/${id}/update/`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+    return res.json();
+}
+
+async function deleteTask(id){
+    const res = await fetch(`/api/tasks/${id}/delete/`, { method: 'DELETE' });
+    return res.json();
+}
+
+document.getElementById('task-form').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const payload = {
+        title: document.getElementById('title').value,
+        description: document.getElementById('description').value,
+        due_date: document.getElementById('due_date').value || null,
+        status: document.getElementById('status').value,
+    };
+    await createTask(payload);
+    e.target.reset();
+    fetchTasks();
+});
+
+document.querySelector('#tasks-table tbody').addEventListener('click', async (e)=>{
+    if(e.target.classList.contains('delete')){
+        const id = e.target.dataset.id;
+        await deleteTask(id);
+        fetchTasks();
+    }
+    if(e.target.classList.contains('toggle')){
+        const id = e.target.dataset.id;
+        // fetch current task data
+        const res = await fetch(`/api/tasks/${id}/`);
+        const task = await res.json();
+        const newStatus = task.status === 'pending' ? 'done' : 'pending';
+        await updateTask(id, {...task, status: newStatus});
+        fetchTasks();
+    }
+});
+
+fetchTasks();
+</script>
+{% endblock %}
